@@ -121,6 +121,7 @@ fn smoke(bundle: &Path, prefix: &Path) -> Result<()> {
             fs::rename(staged, &installed)?;
             let output = tempfile::tempfile()?;
             let mut child = Command::new(&installed)
+                .arg("--version")
                 .env_clear()
                 .env("HOME", prefix)
                 .current_dir(prefix)
@@ -135,7 +136,7 @@ fn smoke(bundle: &Path, prefix: &Path) -> Result<()> {
             };
             ensure!(status.success(), "{name} exited with {status}");
             ensure!(
-                output.metadata()?.len() == 0,
+                (output.metadata()?.len() > 0) == (name == "maana-server"),
                 "unexpected output from {name}"
             );
         }

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Run with HOME pointing at a synthetic, configured Maana client.
+set -euo pipefail
+maana=${MAANA_BIN:-target/debug/maana}
+"$maana" mcp <<'REQUESTS' | jq -se '
+  length == 5 and
+  .[0].result.capabilities.tools == {} and
+  ([.[1].result.tools[].name]|sort) == ["maana_grep","maana_list_sessions","maana_read","maana_search"] and
+  .[2].error.code == -32602 and
+  .[3].error.code == -32602 and
+  .[4].result.isError == false
+'
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"quality","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"maana_delete","arguments":{}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"maana_read","arguments":{"id":"absent","length":131073}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"maana_list_sessions","arguments":{"limit":1}}}
+REQUESTS
