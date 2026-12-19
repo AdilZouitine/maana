@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Install from a trusted local release directory. Never fetch the trust anchor.
+set -euo pipefail
+umask 077
+case "$(uname -s)/$(uname -m)" in
+  Darwin/arm64|Darwin/x86_64|Linux/aarch64|Linux/x86_64) ;;
+  *) echo 'Unsupported platform' >&2; exit 1 ;;
+esac
+: "${MAANA_SIGNERS:?set MAANA_SIGNERS to an independently trusted allowed-signers file}"
+dir=${MAANA_BUNDLE:-.}
+bin=${MAANA_BIN_DIR:-"$HOME/.local/bin"}
+[[ $bin == /* && ! -L $bin && ! -L $bin/maana ]] || { echo 'Unsafe installation path' >&2; exit 1; }
+if [[ -e "$bin/maana" && ! -f "$bin/.maana-owned" ]]; then
+    echo 'Existing executable is unmanaged' >&2; exit 1
+fi
+digest() {
+    if command -v sha256sum >/dev/null; then sha256sum < "$1" | cut -d' ' -f1
+    else shasum -a 256 < "$1" | cut -d' ' -f1; fi
+}
+if [[ -e "$bin/maana" && $(digest "$bin/maana") != "$(cat "$bin/.maana-owned")" ]]; then
+    echo 'Installed executable was modified' >&2; exit 1
+fi
+sums=$(mktemp)
+stage=
+trap 'rm -f "$sums"; if [[ -n $stage ]]; then rm -rf "$stage"; fi' EXIT
+cp "$dir/SHA256SUMS" "$sums"
+ssh-keygen -Y verify -f "$MAANA_SIGNERS" -I maana -n maana-release -s "$dir/SHA256SUMS.sig" < "$sums" >/dev/null
+mkdir -p "$bin"
+stage=$(mktemp -d "$bin/.maana.XXXXXX")
+cp "$dir/maana" "$stage/maana"
+hash=$(digest "$stage/maana")
+[[ $hash == "$(awk '$2=="maana" {print $1}' "$sums")" ]] || { echo 'Checksum mismatch' >&2; exit 1; }
+chmod 755 "$stage/maana"
+"$stage/maana" --version </dev/null
+printf '%s\n' "$hash" >"$stage/manifest"
+mv -f "$stage/maana" "$bin/maana"
+mv -f "$stage/manifest" "$bin/.maana-owned"
+printf 'Installed %s\n' "$bin/maana"
+if [[ $# != 0 ]]; then
+    rm -f "$sums"
+    rmdir "$stage"
+    exec "$bin/maana" init "$@"
+fi

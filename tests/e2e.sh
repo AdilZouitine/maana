@@ -189,7 +189,15 @@ reject 5 replay configure --server https://example.invalid
 reject 5 replay daemon --foreground
 request replay uninstall --dry-run
 request replay doctor
-request replay "${share[@]}" --apply
+# A foreign service with the same name must be preserved during uninstall.
+case $(uname -s) in
+  Darwin) unit="$tmp/replay/Library/LaunchAgents/org.maana.sync.plist" ;;
+  *) unit="$tmp/replay/.config/systemd/user/maana.service" ;;
+esac
+mkdir -p "$(dirname "$unit")"
+printf 'unmanaged\n' > "$unit"
+reject 6 replay "${share[@]}" --service --apply
+[[ $(cat "$unit") == unmanaged ]]
 env -i ${LLVM_PROFILE_FILE:+LLVM_PROFILE_FILE="$LLVM_PROFILE_FILE"} HOME="$tmp/replay" PATH="$PATH" MAANA_SCAN_SECONDS=2 "$bin/maana" daemon --foreground >"$tmp/daemon.log" 2>&1 &
 watcher=$!
 for ((i=0;i<80;i++)); do
@@ -208,4 +216,5 @@ done
 if kill -0 "$watcher" 2>/dev/null; then exit 1; fi
 wait "$watcher"
 watcher=
+[[ $(cat "$unit") == unmanaged ]]
 echo "Maana end-to-end passed (two devices, restart, sharing, search, withdrawal, purge, daemon)"

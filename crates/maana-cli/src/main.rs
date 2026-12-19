@@ -1,6 +1,7 @@
 mod config;
 mod http;
 mod read;
+mod service;
 mod state;
 mod sync;
 
@@ -126,6 +127,9 @@ struct Setup {
     dry_run: bool,
     #[arg(long)]
     apply: bool,
+    /// Register the per-user background service
+    #[arg(long)]
+    service: bool,
 }
 
 fn ask(text: &str) -> Result<String> {
@@ -192,7 +196,12 @@ fn setup(mut opts: Setup, init: bool, interactive: bool, dir: &Path) -> Result<V
         }
     }
     let share = opts.mode.as_deref() == Some("share");
-    if !share && (!opts.source.is_empty() || !opts.repo.is_empty() || opts.history != "none") {
+    if !share
+        && (!opts.source.is_empty()
+            || !opts.repo.is_empty()
+            || opts.service
+            || opts.history != "none")
+    {
         return Err(failure(2, "select --mode share to configure publication"));
     }
     if share && interactive && !opts.dry_run {
@@ -213,6 +222,9 @@ fn setup(mut opts: Setup, init: bool, interactive: bool, dir: &Path) -> Result<V
             if !choice.is_empty() {
                 opts.history = choice;
             }
+        }
+        if !opts.service {
+            opts.service = confirm("Install a background service on this machine? [y/N]")?;
         }
     }
     if share && (opts.source.is_empty() || opts.repo.is_empty()) {
@@ -244,7 +256,7 @@ fn setup(mut opts: Setup, init: bool, interactive: bool, dir: &Path) -> Result<V
         .iter()
         .map(|e| json!({"agent":e.agent,"path":e.path,"changed":e.changed()}))
         .collect::<Vec<_>>();
-    let mut result = json!({"server":server,"integrations":changes,"sharing":preview,"uploads":0,"service":false,"dry_run":opts.dry_run});
+    let mut result = json!({"server":server,"integrations":changes,"sharing":preview,"uploads":0,"service":opts.service,"dry_run":opts.dry_run});
     if opts.dry_run {
         return Ok(result);
     }
@@ -320,7 +332,11 @@ fn setup(mut opts: Setup, init: bool, interactive: bool, dir: &Path) -> Result<V
         .map_err(|_| failure(6, "device connected, MCP check failed, run maana doctor"))?;
     state.policy = policy;
     state::save(dir, &state)?;
-    result["next"] = json!(if share {
+    if opts.service {
+        service::start()
+            .map_err(|_| failure(6, "selection saved, use maana daemon --foreground"))?;
+    }
+    result["next"] = json!(if share && !opts.service {
         "Run maana sync or maana daemon --foreground"
     } else if result["mcp"]["empty"] == true {
         "No sessions shared yet"
@@ -419,7 +435,7 @@ fn execute(cli: Cli) -> Result<Option<Value>> {
         Cmd::Uninstall { dry_run, apply } => {
             if let Some(s) = state::load(&dir)? {
                 if !dry_run && (apply || interactive && confirm("Forget local access? [y/N]")?) {
-                    let mut incomplete = false;
+                    let mut incomplete = service::stop().is_err();
                     for agent in &s.agents {
                         incomplete |= config::plan(agent, true)
                             .and_then(|edit| edit.apply())
@@ -431,7 +447,7 @@ fn execute(cli: Cli) -> Result<Option<Value>> {
                     if incomplete {
                         return Err(failure(
                             6,
-                            "local access removed, check modified agent settings",
+                            "local access removed, check modified agent or service settings",
                         ));
                     }
                     json!({"uninstalled":true,"remote_deleted":false})

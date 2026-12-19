@@ -74,6 +74,8 @@ jobs:
       - run: echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: scripts/ci e2e
         env: *connection
+      - run: tests/homebrew.sh
+      - run: tests/compose.sh
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
