@@ -1,0 +1,13 @@
+[workspace]
+
+[package]
+name = "maana-imports"
+version = "0.1.0"
+publish = false
+license = "MIT"
+edition = "2024"
+
+[dependencies]
+syn = { version = "2", features = ["full", "visit"] }
+anyhow = "1"
+serde_json = "1"
