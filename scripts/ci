@@ -73,12 +73,24 @@ security)
     ;;
 bench)
     cd tools/smoke
-    cargo codspeed build --locked --features divan --bench count -m simulation
+    case ${2:-} in
+        --measure) ;;
+        --build|'')
+            cargo codspeed build --locked --features divan --bench count -m simulation
+            if [[ ${2:-} == --build ]]; then exit 0; fi
+            ;;
+        *) echo "Expected --build or --measure" >&2; exit 2 ;;
+    esac
     cargo codspeed run -m simulation --bench count 2>&1 | tee "$tmp/bench"
+    if [[ ${2:-} == --measure ]] && grep -Fq 'no performance measurement' "$tmp/bench"; then
+        echo 'CodSpeed runner did not instrument the benchmarks' >&2
+        exit 1
+    fi
     for size in 100 1000 10000; do
         grep -Fq "count[$size]" "$tmp/bench"
         grep -Fq "verify_retry[$size]" "$tmp/bench"
     done
+    grep -Fq 'verify_retry[100000]' "$tmp/bench"
     ;;
 e2e)
     : "${PGDATABASE:?provide a disposable test database name}"
