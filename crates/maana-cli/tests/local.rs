@@ -105,7 +105,7 @@ fn interactive_setup_requires_confirmation() -> Result<()> {
     use std::{fs::File, io::Write};
     for (answers, expected) in [
         (
-            "https://example.invalid\ny\ny\ncodex\norg/test\n7d\nn\n",
+            "https://example.invalid\ny\ny\ncodex\norg/test\n7d\ny\nn\n",
             "cancelled",
         ),
         ("https://example.invalid\ny\nn\nn\n", "preselected"),
@@ -127,7 +127,15 @@ fn interactive_setup_requires_confirmation() -> Result<()> {
             )
             .arg("init")
             .args(if expected == "preselected" {
-                &["--source", "codex", "--repo", "org/test", "--history", "7d"][..]
+                &[
+                    "--source",
+                    "codex",
+                    "--repo",
+                    "org/test",
+                    "--history",
+                    "7d",
+                    "--service",
+                ][..]
             } else {
                 &[]
             })
@@ -158,6 +166,9 @@ fn interactive_setup_requires_confirmation() -> Result<()> {
             .join()
             .map_err(|_| anyhow::anyhow!("terminal reader failed"))?;
         assert!(transcript.contains("Connect codex"));
+        if expected == "preselected" {
+            assert!(!transcript.contains("Install a background service"));
+        }
         if answers.contains("7d") {
             assert!(
                 transcript.contains("Start sharing?") && transcript.contains("Full transcripts")
@@ -183,6 +194,7 @@ fn invalid_options_never_grant_consent() -> Result<()> {
     for extra in [
         &["--source", "cursor"][..],
         &["--repo", "org/test"],
+        &["--service"],
         &["--history", "all"],
         &["--mode", "share", "--source", "codex"],
         &["--mode", "share", "--repo", "org/test"],

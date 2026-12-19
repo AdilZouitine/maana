@@ -1,17 +1,28 @@
-# Verification probes
+# Verification scope
 
-Run the following commands at the repository root. Each returns a nonzero
-exit status on failure. All inputs are synthetic.
+Run from the root of a clean checkout. Use synthetic data and a dedicated
+PostgreSQL 17 database with CREATEDB privileges. The integration tests
+exercise account deletion and recovery. Never point them at a shared database.
 
-| Command | Scope |
+| Command | Evidence |
 | --- | --- |
-| scripts/ci test | CI regressions, Rust unit tests, Proptest, Loom and corpus replay |
-| scripts/ci e2e | PostgreSQL transaction, terminal detection, MCP over stdio and generated subprocess commands |
-| scripts/ci coverage --full | LLVM line coverage with a 100% threshold on the synthetic predicate |
-| scripts/ci mutants --full | Mutations of the synthetic predicate |
-| scripts/ci bench | CodSpeed and Divan with 100, 1,000 and 10,000 integers. No timings without a measurement runner |
-| scripts/ci nightly | Subprocess tests, Loom, Miri and fuzzing with seed 8 and 1,000 runs |
+| scripts/ci check | Formatting, Clippy, workspace compilation, imports and test registry |
+| scripts/ci test | CI regressions, tool tests, nextest, doctests, Proptest, Loom and corpus replay |
+| scripts/ci e2e | PostgreSQL, schema checks, CLI, two devices, recovery, independent MCP client, search and automated enrollment |
+| scripts/ci coverage --full | Workspace LLVM line coverage and domain thresholds. Set MAANA_TEST_DATABASE_URL to include database and external process tests |
+| scripts/ci mutants --full | Mutation testing includes PostgreSQL cases. Set MAANA_TEST_DATABASE_URL to a disposable database with CREATEDB and install PostgreSQL 17 client tools |
+| scripts/ci bench | CodSpeed simulation of counting and retry verification at three input sizes |
+| scripts/ci nightly | Subprocess probes, Loom, Miri on the sign predicate and binary prefix retries and bounded sign and prefix fuzzing |
+| tests/compose.sh | Fresh Compose stack, watcher, search, persistence, byte comparison and withdrawal |
+| tests/homebrew.sh | Signed fixture verification and offline formula syntax |
 
-Use a disposable PostgreSQL database for e2e. The transaction creates a
-temporary table, checks duplicate rejection and rolls back. Keep all probe
-reports separate from product metrics.
+The search fixture separates six tuning cases and 54 held-out queries.
+The ten isolated enrollment runs use generated agent configurations.
+Human onboarding and live editor compatibility require separate validation.
+Benchmark simulations exercise execution and provide no production latency guarantee.
+
+Scheduled runs add 30 minutes per fuzz target via `scripts/ci fuzz --extended`.
+The two-hour soak repeatedly appends records to one session, retries the same
+bytes and checks search and grep before withdrawing the session. For a shorter
+local run, build the workspace, set MAANA_QUALITY_DATABASE_URL to a disposable
+database and run `cargo run --locked --manifest-path tests/quality/Cargo.toml -- soak 30`.

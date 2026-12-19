@@ -15,7 +15,7 @@ use wait_timeout::ChildExt;
 
 const BINARIES: [&str; 2] = ["maana", "maana-server"];
 const PAYLOAD: [&str; 4] = ["LICENSE", BINARIES[0], BINARIES[1], "sbom.spdx.json"];
-const NAMESPACE: &str = "maana-rehearsal";
+const NAMESPACE: &str = "maana-release";
 
 fn run(command: &mut Command) -> Result<Vec<u8>> {
     let output = command
@@ -47,7 +47,7 @@ fn sign(bundle: &Path, private: &Path) -> Result<PathBuf> {
         .args(["-q", "-t", "ed25519", "-C", NAMESPACE, "-N", "", "-f"])
         .arg(&key))?;
     let public = fs::read_to_string(key.with_extension("pub"))?;
-    fs::write(&allowed, format!("test {public}"))?;
+    fs::write(&allowed, format!("maana {public}"))?;
     run(Command::new("ssh-keygen")
         .args(["-q", "-Y", "sign", "-f"])
         .arg(&key)
@@ -73,7 +73,7 @@ fn verify(bundle: &Path, allowed: &Path) -> Result<()> {
     let signature = Command::new("ssh-keygen")
         .args(["-Y", "verify", "-f"])
         .arg(allowed)
-        .args(["-I", "test", "-n", NAMESPACE, "-s"])
+        .args(["-I", "maana", "-n", NAMESPACE, "-s"])
         .arg(bundle.join("SHA256SUMS.sig"))
         .stdin(fs::File::open(&sums)?)
         .output()?;
@@ -137,7 +137,7 @@ fn smoke(bundle: &Path, prefix: &Path) -> Result<()> {
             ensure!(status.success(), "{name} exited with {status}");
             ensure!(
                 output.metadata()?.len() > 0,
-                "unexpected output from {name}"
+                "missing version output from {name}"
             );
         }
     }
@@ -188,6 +188,28 @@ fn main() -> Result<()> {
     let allowed = sign(&bundle, &root)?;
     verify(&bundle, &allowed)?;
     smoke(&bundle, &root.join("prefix"))?;
+    for _ in 0..2 {
+        run(Command::new("scripts/install")
+            .env("MAANA_SIGNERS", &allowed)
+            .env("MAANA_BUNDLE", &bundle)
+            .env("MAANA_BIN_DIR", root.join("bin"))
+            .stdin(Stdio::null()))?;
+    }
+    fs::write(root.join("bin/maana"), "foreign")?;
+    ensure!(
+        !Command::new("scripts/install")
+            .env("MAANA_SIGNERS", &allowed)
+            .env("MAANA_BUNDLE", &bundle)
+            .env("MAANA_BIN_DIR", root.join("bin"))
+            .stderr(Stdio::null())
+            .status()?
+            .success(),
+        "installer overwrote foreign binary"
+    );
+    ensure!(
+        fs::read(root.join("bin/maana"))? == b"foreign",
+        "foreign content changed"
+    );
     verify(&bundle, &allowed)?;
     work.close()?;
     println!(
