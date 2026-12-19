@@ -13,11 +13,18 @@ SPDX document, SHA256SUMS and its detached signature. The disposable key
 stays outside that directory. The trusted signer list is separate too.
 Only a rehearsal signature is produced. Production provenance remains open.
 
-The smoke test installs each inert binary into an isolated temporary prefix,
-runs it with no input, replaces it atomically with the same build and repeats
-the check. Removal must leave a pre-existing unrelated file unchanged. There
-is no previous distribution, product installer or database migration yet.
-Extend the rehearsal when these appear to exercise version upgrades,
-rollback and migration on real installations. All temporary outputs are
-discarded. Any failed subprocess, extra file, signature error, missing
-package or checksum mismatch fails the run.
+The rehearsal installs in a temporary prefix, tests replacement and
+rejects altered inputs. Temporary files are discarded. The database recovery
+exercise runs separately in the PostgreSQL suite.
+
+For a trusted native bundle set MAANA_BUNDLE to the directory containing
+`maana`, `SHA256SUMS` and `SHA256SUMS.sig`. Set MAANA_SIGNERS to an
+independently authenticated OpenSSH allowed-signers file with identity
+`maana` for the `maana-release` namespace. Run `scripts/install` to place
+the client in `~/.local/bin`. Arguments are passed to `maana init`.
+The installer refuses to overwrite an unmanaged or locally modified binary.
+
+Run `scripts/homebrew` with a version and four signed bundle directory and
+HTTPS URL pairs in macOS ARM, macOS Intel, Linux ARM, Linux Intel order.
+It emits a formula on stdout. `tests/homebrew.sh` exercises formula generation
+offline. Publishing and production signing require separate credentials.

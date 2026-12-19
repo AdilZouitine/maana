@@ -27,6 +27,13 @@
     "test": "tests/quality/src/main.rs",
     "benchmark": "tests/quality/src/main.rs"
   },
+  "crates/maana-cli/src/service.rs": {
+    "domain": "infra",
+    "contract": "README.md",
+    "fixture": "tests/quality/cases.tsv",
+    "test": "tests/e2e.sh",
+    "benchmark": "tests/quality/src/adoption.rs"
+  },
   "crates/maana-cli/src/state.rs": {
     "domain": "privacy",
     "contract": "README.md",

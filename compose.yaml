@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: maana
+      POSTGRES_USER: maana
+      POSTGRES_PASSWORD: ${MAANA_DB_PASSWORD:-maana-local}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "maana", "-d", "maana"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  server:
+    build: .
+    environment:
+      MAANA_BIND: 0.0.0.0:8080
+      DATABASE_URL: postgresql://maana:${MAANA_DB_PASSWORD:-maana-local}@db/maana
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MAANA_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD","maana-server","healthcheck"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    read_only: true
+    restart: unless-stopped
+volumes:
+  pgdata:

@@ -105,7 +105,7 @@ fn interactive_setup_requires_confirmation() -> Result<()> {
     use std::{fs::File, io::Write};
     for (answers, expected) in [
         (
-            "https://example.invalid\ny\ny\ncodex\norg/test\n7d\nn\n",
+            "https://example.invalid\ny\ny\ncodex\norg/test\n7d\ny\nn\n",
             "cancelled",
         ),
         ("https://example.invalid\nn\nn\nn\n", "cancelled"),
@@ -175,6 +175,7 @@ fn invalid_options_never_grant_consent() -> Result<()> {
     for extra in [
         &["--source", "cursor"][..],
         &["--repo", "org/test"],
+        &["--service"],
         &["--history", "all"],
         &["--mode", "share", "--source", "codex"],
         &["--mode", "share", "--repo", "org/test"],
