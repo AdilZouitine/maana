@@ -70,14 +70,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "maana-core"
+version = "0.1.0"
+
+[[package]]
 name = "probe"
 version = "0.0.0"
+dependencies = [
+ "maana-core",
+]
 
 [[package]]
 name = "probe-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
+ "maana-core",
  "probe",
 ]
 
