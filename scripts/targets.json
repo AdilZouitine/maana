@@ -1,1 +1,9 @@
-{}
+{
+  "crates/maana-core/src/lib.rs": {
+    "domain": "core",
+    "contract": "README.md",
+    "fixture": "tools/smoke/corpus/sign",
+    "test": "crates/maana-core/tests/merge.rs",
+    "benchmark": "tools/smoke/benches/count.rs"
+  }
+}

@@ -390,6 +390,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "maana-core"
+version = "0.1.0"
+
+[[package]]
 name = "matchers"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -452,6 +456,7 @@ version = "0.0.0"
 dependencies = [
  "codspeed-divan-compat",
  "loom",
+ "maana-core",
  "proptest",
 ]
 
