@@ -1,16 +1,79 @@
 # Maana
 
-Maana lets a team search and read development sessions through a CLI or a
-read-only MCP server. A new device starts with sharing off. Use a separate
-server for each trust boundary. **Everyone enrolled on a server can read
-all shared sessions, including commands, tool output and any secrets in them.**
-Use synthetic sessions when evaluating Maana.
+**Maana means “with us” in Darija, the Arabic spoken in Morocco.** It lets
+you and your team search the conversations you choose to share from your
+coding agents.
+
+A commit shows what changed. The chat with your agent often explains why.
+It might be the only place where you wrote down an edge case, a fix that
+failed, or the reason you chose a simpler design. As more work happens in
+these chats, more of what your team knows stays on individual machines.
+
+Maana makes that knowledge easier to find. You can learn how a teammate
+solved a problem and get a feel for their taste in code. For example, why
+did they prefer two small functions over a new class?
+
+## One team, one place to search
+
+Sam works on a workstation and a laptop. Yousra works on her own laptop.
+They both share selected agent chats with the same Maana server. When Sam
+switches to his laptop, he can read his earlier chat and see what Yousra tried.
+
+![Sam and Yousra share two agent chats with one Maana server. Sam searches for NCCL error on his laptop and finds both chats.](docs/shared-sessions.png)
+
+You can also use Maana on your own. Enroll each machine with a fresh
+invitation for the same account. You can then search your shared chats
+from either machine.
+
+**Sharing is off by default.** Everyone on the same server can read every shared
+chat, including commands, tool output and any secrets in them. Only share
+with people you trust. Use a separate server for private work and use
+test data when trying Maana.
+
+## Find a discussion
+
+A training job fails. You can ask your coding agent for help.
+
+> Search Maana for NCCL errors from December 3, 2026 through today, across
+> all users. What did people try? Include the session ID for each example.
+
+Or run this command to search from midnight UTC on December 3, 2026
+up to the current time. Leave out `--author` to include everyone.
+
+```sh
+maana search 'NCCL error' \
+  --from 2026-12-03T00:00:00Z \
+  --to "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+The dates refer to when the server last received new content for a session.
+They do not filter individual messages. The start time is included and the
+end time is excluded.
+
+Each result shows a session ID, author, repository and a short excerpt.
+Replace `SESSION_ID` with an ID from the results to save the full chat.
+
+```sh
+maana read SESSION_ID > session.jsonl
+```
+
+## How search works
+
+1. You choose which agent and repository to share. Maana sends new content
+   from matching sessions to your team's server.
+2. The server keeps the original chat and indexes complete records in
+   PostgreSQL. It splits long records into smaller pieces.
+3. Maana filters sessions by date, author, repository or agent. It looks
+   for pieces that contain all your search words and ranks matches higher
+   when the words are close together.
+4. You get the best match from each session, with the most relevant first.
+   For an exact, case-sensitive phrase, use `maana grep 'NCCL error'`.
 
 ## Install the CLI
 
-On macOS or Linux with Rust 1.96 or later, Cargo and a native build toolchain,
-run the following commands. The installer builds a pinned Git revision using
-the workspace lockfile. The first build can take several minutes.
+Linux is the main target. The CLI also runs on macOS. You need curl,
+Rust 1.96 or later, Cargo and a C compiler. The installer builds a pinned
+version from source. The first build can take a few minutes.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/AdilZouitine/maana/main/scripts/install | sh
@@ -18,36 +81,97 @@ export PATH="$HOME/.local/bin:$PATH"
 maana --version
 ```
 
-Add the PATH line to your shell profile if needed. To choose another directory,
-replace the final `sh` with `MAANA_BIN_DIR="$HOME/bin" sh`. Installation leaves
-sharing off. Ask your server operator for an invitation before running
-`maana init`.
+Add the PATH line to your shell profile to keep it. To change the install
+folder, replace the final `sh` with `MAANA_BIN_DIR="$HOME/bin" sh`.
 
-## Try it locally
+If you already have the source code, you can install the CLI from the
+project root instead.
 
-Install Docker Compose v2 and Rust through rustup. From the project root on
-macOS or Linux, start the server and PostgreSQL 17, then enroll one device.
-The invitation travels through the pipe and is consumed once.
+```sh
+cargo install --locked --path crates/maana-cli --root "$HOME/.cargo"
+export PATH="$HOME/.cargo/bin:$PATH"
+maana --version
+```
+
+If your team already runs Maana, ask for a one-time invitation. Replace
+the example URL with your server address and enter the invitation at the
+hidden prompt.
+
+```sh
+maana init --server https://team.example.org
+maana doctor
+```
+
+## Run your own server on Linux
+
+Install Docker with Compose v2. Start in the project root. If you only
+installed the CLI, get the server files first.
+
+```sh
+git clone https://github.com/AdilZouitine/maana.git
+cd maana
+```
+
+Choose one of the two ways below. Both expose the server only on this
+machine at `http://127.0.0.1:8080`. Keep the credentials in `~/.maana`
+private. For remote access, put the server behind an HTTPS proxy.
+
+### Start everything with Compose
+
+Compose builds the [Dockerfile](Dockerfile), starts PostgreSQL 17 and
+waits for the server to be ready. The last two commands create an account
+for Sam and send a one-time invitation straight to the CLI.
 
 ```sh
 docker compose up --build -d --wait
-cargo build --locked --workspace
-export PATH="$PWD/target/debug:$PATH"
 docker compose exec -T server maana-server user invite --handle sam |
   maana init --server http://127.0.0.1:8080 --token-stdin --non-interactive
-maana status
 maana doctor
 maana sessions
 ```
 
-The example writes device credentials under `~/.maana`. Keep that directory
-private. To enroll another computer, issue a fresh invitation and run
-`maana init --server https://team.example.org` there. Enter the invitation at
-the hidden prompt. Remote connections require HTTPS. The example Compose
-stack binds to loopback, uses a local development password and persists
-PostgreSQL in a named volume. Set `MAANA_PORT` to change the host port and
-set a strong URL-safe `MAANA_DB_PASSWORD` before first startup. Terminate
-TLS at a trusted proxy for remote use. `docker compose down` keeps the data.
+Run `docker compose down` to stop both containers. PostgreSQL keeps the
+data in a named volume. Compose uses a local test password by default.
+For a private deployment, set `MAANA_DB_PASSWORD` to a strong URL-safe
+value before the first start and keep it for later starts. Set `MAANA_PORT`
+to change the host port and use that port in the CLI URL.
+
+### Build and serve with the Dockerfile
+
+The Dockerfile builds the server. It needs a separate PostgreSQL database.
+This example needs OpenSSL and uses Compose only for the database.
+Keep the same shell open
+so the password stays available. Save it securely for future starts.
+
+```sh
+export MAANA_DB_PASSWORD="$(openssl rand -hex 24)"
+docker compose -p maana-local up -d --wait db
+docker build -t maana-server:local .
+export DATABASE_URL="postgresql://maana:${MAANA_DB_PASSWORD}@db/maana"
+docker run -d --name maana-local-server --network maana-local_default \
+  -e DATABASE_URL -e MAANA_BIND=0.0.0.0:8080 \
+  -p 127.0.0.1:8080:8080 maana-server:local
+```
+
+The server sets up its tables on startup. Once the health check passes,
+enroll the first device.
+
+```sh
+docker exec maana-local-server maana-server healthcheck
+docker exec maana-local-server maana-server user invite --handle sam |
+  maana init --server http://127.0.0.1:8080 --token-stdin --non-interactive
+maana doctor
+maana sessions
+```
+
+Stop the server and database while keeping the database volume.
+
+```sh
+docker stop maana-local-server
+docker rm maana-local-server
+docker compose -p maana-local down
+unset DATABASE_URL MAANA_DB_PASSWORD
+```
 
 ## Connect an agent
 
