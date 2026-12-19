@@ -1,4 +1,67 @@
 {
+  "crates/maana-cli/src/config.rs": {
+    "domain": "privacy",
+    "contract": "README.md",
+    "fixture": "tests/quality/src/adoption.rs",
+    "test": "tests/adoption.sh",
+    "benchmark": "tests/quality/src/adoption.rs"
+  },
+  "crates/maana-cli/src/http.rs": {
+    "domain": "infra",
+    "contract": "README.md",
+    "fixture": "tests/quality/cases.tsv",
+    "test": "tests/e2e.sh",
+    "benchmark": "tests/quality/src/adoption.rs"
+  },
+  "crates/maana-cli/src/main.rs": {
+    "domain": "infra",
+    "contract": "README.md",
+    "fixture": "tests/quality/cases.tsv",
+    "test": "tests/e2e.sh",
+    "benchmark": "tests/quality/src/adoption.rs"
+  },
+  "crates/maana-cli/src/read/mod.rs": {
+    "domain": "infra",
+    "contract": "README.md",
+    "fixture": "tests/quality/cases.tsv",
+    "test": "tests/quality/src/main.rs",
+    "benchmark": "tests/quality/src/main.rs"
+  },
+  "crates/maana-cli/src/state.rs": {
+    "domain": "privacy",
+    "contract": "README.md",
+    "fixture": "tests/quality/src/adoption.rs",
+    "test": "tests/adoption.sh",
+    "benchmark": "tests/quality/src/adoption.rs"
+  },
+  "crates/maana-cli/src/sync/mod.rs": {
+    "domain": "sync",
+    "contract": "README.md",
+    "fixture": "tests/e2e.sh",
+    "test": "crates/maana-cli/tests/support/sync.rs",
+    "benchmark": "tools/smoke/benches/count.rs"
+  },
+  "crates/maana-cli/src/sync/sources.rs": {
+    "domain": "sync",
+    "contract": "README.md",
+    "fixture": "tests/e2e.sh",
+    "test": "crates/maana-cli/tests/support/sync.rs",
+    "benchmark": "tools/smoke/benches/count.rs"
+  },
+  "crates/maana-cli/src/sync/upload.rs": {
+    "domain": "sync",
+    "contract": "README.md",
+    "fixture": "tests/e2e.sh",
+    "test": "crates/maana-cli/tests/support/sync.rs",
+    "benchmark": "tools/smoke/benches/count.rs"
+  },
+  "crates/maana-cli/src/sync/watcher.rs": {
+    "domain": "sync",
+    "contract": "README.md",
+    "fixture": "tests/e2e.sh",
+    "test": "crates/maana-cli/tests/support/sync.rs",
+    "benchmark": "tools/smoke/benches/count.rs"
+  },
   "crates/maana-core/src/lib.rs": {
     "domain": "core",
     "contract": "README.md",
