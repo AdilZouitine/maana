@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Single entry point for CI and local use. Run from repository root."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+import policy
+
+
+def run(*cmd, **kwargs):
+    print("+", *cmd, flush=True)
+    subprocess.run(cmd, check=True, **kwargs)
+
+
+def smoke(task):
+    run(sys.executable, "scripts/smoke.py", task)
+
+
+def patch(directory):
+    path = directory / "changes.diff"
+    with path.open("wb") as file:
+        run(sys.executable, "scripts/gate.py", "diff", os.environ["BASE_SHA"],
+            os.environ["HEAD_SHA"], stdout=file)
+    return path
+
+
+def changed_lines(diff):
+    # Use zero-context hunks so existing context never counts as added code.
+    path = None
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            path = line[6:]
+        match = re.match(r"^@@ -[0-9,]+ \+(\d+)(?:,(\d+))? @@", line)
+        if match and path:
+            start = int(match[1])
+            for i in range(start, start + int(match[2] or 1)):
+                yield path, i
+
+
+def measure(task, directory, full):
+    if not full:
+        diff = patch(directory)
+    if task == "coverage":
+        report = directory / "lines.info"
+        run("cargo", "llvm-cov", "--workspace", "--locked", "--lcov", "--output-path", report)
+        new = set()
+        if not full:
+            data = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-textconv",
+                                            "-U0", os.environ["BASE_SHA"], os.environ["HEAD_SHA"],
+                                            "--", "crates"], text=True)
+            new.update(changed_lines(data))
+        policy.coverage(policy.lcov(report.read_text()), domains, new)
+    else:
+        args = [] if full else ["--in-diff", diff]
+        cmd = ["cargo", "mutants", "--workspace", "--output", directory,
+               "--cargo-arg=--locked", *args]
+        result = subprocess.run(cmd)
+        if result.returncode not in (0, 2):
+            result.check_returncode()
+        report = json.loads((directory / "mutants.out/outcomes.json").read_text())
+        rows = [(r["scenario"]["Mutant"]["file"], r["summary"])
+                for r in report["outcomes"] if r["scenario"] != "Baseline"]
+        if not rows:
+            raise ValueError("no mutation evidence, review scope")
+        policy.mutations(rows, domains, not full)
+
+
+def security(directory):
+    for manifest in [Path("Cargo.toml"), *Path("tools").glob("*/Cargo.toml"),
+                     Path("tools/smoke/fuzz/Cargo.toml")]:
+        run("cargo", "deny", "--manifest-path", manifest, "--all-features",
+            "--config", "deny.toml", "check")
+    run("gitleaks", "git", "--redact", "--no-banner")
+    secret = directory / "synthetic.txt"
+    secret.write_text("token = gh" + "p_" + "abcd1234A" * 4 + "\n")
+    probe = subprocess.run(["gitleaks", "dir", "--redact", "--no-banner",
+                            "--exit-code", "42", "--verbose", directory],
+                           text=True, capture_output=True)
+    if probe.returncode != 42 or "github-pat" not in probe.stdout + probe.stderr:
+        raise ValueError("synthetic github-pat was not detected")
+
+
+def main(task, directory):
+    if not domains:
+        print("Product metrics N/A: only reviewed empty entry points. Synthetic probes follow.")
+    if task == "check":
+        run("cargo", "fmt", "--all", "--check")
+        run("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-Dwarnings")
+        run("cargo", "check", "--locked", "--workspace", "--all-targets")
+        run(sys.executable, "scripts/architecture.py")
+    elif task == "test":
+        run(sys.executable, "-m", "unittest", "discover", "-v", "-s", "tests/ci")
+        run("cargo", "nextest", "run", "--locked", "--workspace",
+            "--no-tests=" + ("fail" if domains else "pass"))
+        run("cargo", "test", "--locked", "--workspace", "--doc")
+        smoke("test")
+    elif task in ("coverage", "mutants"):
+        if domains:
+            measure(task, directory, args.full)
+        elif not args.full:
+            patch(directory)
+        smoke(task)
+    elif task == "security":
+        security(directory)
+    elif task == "release-dry-run":
+        run(sys.executable, "scripts/release.py")
+    else:
+        smoke(task)
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("task", choices="check test coverage mutants fuzz bench e2e security nightly release-dry-run".split())
+parser.add_argument("--full", action="store_true", help="entire workspace instead of PR diff")
+args = parser.parse_args()
+domains = policy.registry(Path.cwd(), json.loads(Path("scripts/targets.json").read_text()))
+with tempfile.TemporaryDirectory() as tmp:
+    main(args.task, Path(tmp))

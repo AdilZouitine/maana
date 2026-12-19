@@ -1,0 +1,22 @@
+name: Microbenchmarks
+on:
+  workflow_call:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.2.0/cargo-codspeed-x86_64-unknown-linux-musl -o cargo-codspeed
+          echo "3b1863f95f05e5285c01e23d078fdc22eee3479e0e39a57e129cd22bdbf26c4f  cargo-codspeed" | sha256sum -c -
+          install cargo-codspeed "$HOME/.cargo/bin/"
+      - run: scripts/ci bench
