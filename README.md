@@ -71,12 +71,14 @@ maana read SESSION_ID > session.jsonl
 
 ## Install the CLI
 
-Linux is the main target. The CLI also runs on macOS. You need curl,
-Rust 1.96 or later, Cargo and a C compiler. The installer builds a pinned
-version from source. The first build can take a few minutes.
+The [v0.1.0 preview](https://github.com/AdilZouitine/maana/releases/tag/v0.1.0)
+includes binaries for Linux x86-64 and ARM64, plus a universal macOS build.
+The installer uses curl and tar. It checks the download before installing
+the CLI. You do not need Rust. The Linux builds target Debian 12 or a
+compatible glibc system. The Mac build has no Apple notarization.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AdilZouitine/maana/main/scripts/install | sh
+curl -fsSL https://github.com/AdilZouitine/maana/releases/download/v0.1.0/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 maana --version
 ```
@@ -84,8 +86,8 @@ maana --version
 Add the PATH line to your shell profile to keep it. To change the install
 folder, replace the final `sh` with `MAANA_BIN_DIR="$HOME/bin" sh`.
 
-If you already have the source code, you can install the CLI from the
-project root instead.
+To build from source, install Rust 1.96 or later, Cargo and a C compiler.
+Run these commands from the project root.
 
 ```sh
 cargo install --locked --path crates/maana-cli --root "$HOME/.cargo"
@@ -104,8 +106,12 @@ maana doctor
 
 ## Run your own server on Linux
 
-Install Docker with Compose v2. Start in the project root. If you only
-installed the CLI, get the server files first.
+For a quick start, use the [prebuilt Docker image and Compose file](https://github.com/AdilZouitine/maana/releases/tag/v0.1.0).
+The release page has the download, checksum and enrollment commands.
+You need Docker with Compose v2. You can skip the source build below.
+
+To build your own image, start in the project root. If you only installed
+the CLI, get the server files first.
 
 ```sh
 git clone https://github.com/AdilZouitine/maana.git
