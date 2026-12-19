@@ -1,5 +1,9 @@
 # Native dry run
 
+PRs rehearse releases on Linux x86-64 and ARM64. For a macOS rehearsal,
+run Native release rehearsal from the Actions tab and choose `macos`.
+PRs still check compilation on both macOS architectures.
+
 From a clean checkout run `scripts/ci release-dry-run` on each supported
 Linux and macOS CPU architecture. Use the pinned Rust toolchain, Syft with
 SPDX JSON support, and OpenSSH with Ed25519 and SSH signing support. No

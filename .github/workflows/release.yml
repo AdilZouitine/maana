@@ -2,6 +2,12 @@ name: Native release rehearsal
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to rehearse
+        type: choice
+        default: linux
+        options: [linux, macos]
 permissions:
   contents: read
 jobs:
@@ -9,7 +15,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        os: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.platform == 'macos'
+            && '["macos-15", "macos-15-intel"]'
+            || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
