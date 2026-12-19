@@ -28,6 +28,10 @@ done
 reject 'Required jobs' env NEEDS="$(jq 'del(.check)' <<<"$good")" scripts/ci required
 reject 'Required jobs' env NEEDS='{}' scripts/ci required
 reject 'Stale or empty' env BASE_SHA="$(git rev-parse HEAD)" HEAD_SHA="$(git rev-parse HEAD)" scripts/ci coverage
+# Exercise the metrics tool directly with an empty crates diff. The wrapper
+# separately rejects identical revisions, as tested above.
+BASE_SHA=HEAD HEAD_SHA=HEAD cargo run -q --locked --manifest-path tools/metrics/Cargo.toml -- mutants >"$tmp/log"
+grep -Fq "No changes under crates/" "$tmp/log"
 if grep -Ein 'pull_request_target|secrets\.|: write|upload-artifact|actions/cache|cargo publish' .github/workflows/*.yml; then
     exit 1
 fi
