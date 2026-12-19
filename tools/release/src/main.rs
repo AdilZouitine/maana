@@ -136,7 +136,7 @@ fn smoke(bundle: &Path, prefix: &Path) -> Result<()> {
             };
             ensure!(status.success(), "{name} exited with {status}");
             ensure!(
-                (output.metadata()?.len() > 0) == (name == "maana-server"),
+                output.metadata()?.len() > 0,
                 "unexpected output from {name}"
             );
         }
