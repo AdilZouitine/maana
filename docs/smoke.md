@@ -19,7 +19,7 @@ unintended changes.
 | scripts/ci e2e | PostgreSQL, schema checks, CLI, two devices, recovery, independent MCP client, search and automated enrollment |
 | scripts/ci coverage --full | Workspace LLVM line coverage and domain thresholds. Set MAANA_TEST_DATABASE_URL to include database and external process tests |
 | scripts/ci mutants --full | Mutation testing includes PostgreSQL cases. Set MAANA_TEST_DATABASE_URL to a disposable database with CREATEDB and install PostgreSQL 17 client tools |
-| scripts/ci bench | CodSpeed simulation of counting and retry verification at three input sizes |
+| scripts/ci bench | Local smoke check of three count cases and four retry cases |
 | scripts/ci nightly | Subprocess probes, Loom, Miri on the sign predicate and binary prefix retries and bounded sign and prefix fuzzing |
 | tests/compose.sh | Fresh Compose stack, watcher, search, persistence, byte comparison and withdrawal |
 | tests/install.sh | Piped source install, signed bundle upgrades and rejection of changed files |
@@ -34,3 +34,11 @@ The two-hour soak repeatedly appends records to one session, retries the same
 bytes and checks search and grep before withdrawing the session. For a shorter
 local run, build the workspace, set MAANA_QUALITY_DATABASE_URL to a disposable
 database and run `cargo run --locked --manifest-path tests/quality/Cargo.toml -- soak 30`.
+
+## Performance measurements
+
+The GitHub benchmark job builds the binaries, runs them under the CodSpeed
+CPU simulator and requires an upload ID. It runs on PRs and pushes to main.
+Compare results on [CodSpeed](https://codspeed.io/AdilZouitine/maana).
+The local `scripts/ci bench` command checks that all seven cases execute.
+Simulated CPU costs do not measure server response time.

@@ -19,4 +19,20 @@ jobs:
           curl -fsSL https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.2.0/cargo-codspeed-x86_64-unknown-linux-musl -o cargo-codspeed
           echo "3b1863f95f05e5285c01e23d078fdc22eee3479e0e39a57e129cd22bdbf26c4f  cargo-codspeed" | sha256sum -c -
           install cargo-codspeed "$HOME/.cargo/bin/"
-      - run: scripts/ci bench
+      - name: Build benchmark binaries
+        run: scripts/ci bench --build
+      - name: Measure and upload CPU simulations
+        id: measure
+        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16
+        with:
+          mode: simulation
+          runner-version: '5.8.3'
+          cache-instruments: false
+          allow-empty: false
+          run: scripts/ci bench --measure
+      - name: Verify the CodSpeed upload
+        env:
+          RUN_ID: ${{ steps.measure.outputs.run-id }}
+        run: |
+          test -n "$RUN_ID" || { echo 'Missing CodSpeed run ID' >&2; exit 1; }
+          echo "CodSpeed run ID: $RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
