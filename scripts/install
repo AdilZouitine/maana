@@ -1,43 +1,63 @@
-#!/usr/bin/env bash
-# Install from a trusted local release directory. Never fetch the trust anchor.
-set -euo pipefail
-umask 077
-case "$(uname -s)/$(uname -m)" in
-  Darwin/arm64|Darwin/x86_64|Linux/aarch64|Linux/x86_64) ;;
-  *) echo 'Unsupported platform' >&2; exit 1 ;;
-esac
-: "${MAANA_SIGNERS:?set MAANA_SIGNERS to an independently trusted allowed-signers file}"
-dir=${MAANA_BUNDLE:-.}
-bin=${MAANA_BIN_DIR:-"$HOME/.local/bin"}
-[[ $bin == /* && ! -L $bin && ! -L $bin/maana ]] || { echo 'Unsafe installation path' >&2; exit 1; }
-if [[ -e "$bin/maana" && ! -f "$bin/.maana-owned" ]]; then
-    echo 'Existing executable is unmanaged' >&2; exit 1
-fi
-digest() {
-    if command -v sha256sum >/dev/null; then sha256sum < "$1" | cut -d' ' -f1
-    else shasum -a 256 < "$1" | cut -d' ' -f1; fi
-}
-if [[ -e "$bin/maana" && $(digest "$bin/maana") != "$(cat "$bin/.maana-owned")" ]]; then
-    echo 'Installed executable was modified' >&2; exit 1
-fi
-sums=$(mktemp)
-stage=
-trap 'rm -f "$sums"; if [[ -n $stage ]]; then rm -rf "$stage"; fi' EXIT
-cp "$dir/SHA256SUMS" "$sums"
-ssh-keygen -Y verify -f "$MAANA_SIGNERS" -I maana -n maana-release -s "$dir/SHA256SUMS.sig" < "$sums" >/dev/null
-mkdir -p "$bin"
-stage=$(mktemp -d "$bin/.maana.XXXXXX")
-cp "$dir/maana" "$stage/maana"
-hash=$(digest "$stage/maana")
-[[ $hash == "$(awk '$2=="maana" {print $1}' "$sums")" ]] || { echo 'Checksum mismatch' >&2; exit 1; }
-chmod 755 "$stage/maana"
-"$stage/maana" --version </dev/null
-printf '%s\n' "$hash" >"$stage/manifest"
-mv -f "$stage/maana" "$bin/maana"
-mv -f "$stage/manifest" "$bin/.maana-owned"
-printf 'Installed %s\n' "$bin/maana"
-if [[ $# != 0 ]]; then
-    rm -f "$sums"
-    rmdir "$stage"
-    exec "$bin/maana" init "$@"
+#!/bin/sh
+# Parse the complete function before doing anything when piped into sh.
+install_maana() (
+    set -eu
+    umask 077
+    fail() { echo "$1" >&2; exit 1; }
+    case "$(uname -s)/$(uname -m)" in
+        Darwin/arm64|Darwin/x86_64|Linux/aarch64|Linux/x86_64) ;;
+        *) fail 'Unsupported platform' ;;
+    esac
+    bin=${MAANA_BIN_DIR:-"$HOME/.local/bin"}
+    case "$bin" in /*) ;; *) fail 'Expected an absolute installation path' ;; esac
+    for path in "$bin" "$bin/maana" "$bin/.maana-owned"; do
+        [ ! -L "$path" ] || fail 'Unsafe installation path'
+    done
+    digest() {
+        if command -v sha256sum >/dev/null; then result=$(sha256sum < "$1") || return 1
+        else result=$(shasum -a 256 < "$1") || return 1; fi
+        printf '%s\n' "${result%% *}"
+    }
+    if [ -e "$bin/.maana-owned" ]; then
+        [ -f "$bin/.maana-owned" ] || fail 'Invalid installation manifest'
+    fi
+    if [ -e "$bin/maana" ]; then
+        [ -f "$bin/maana" ] && [ -f "$bin/.maana-owned" ] || fail 'Existing executable is unmanaged'
+        actual=$(digest "$bin/maana")
+        [ "$actual" = "$(cat "$bin/.maana-owned")" ] || fail 'Installed executable was modified'
+    fi
+    mkdir -p "$bin"
+    stage=$(mktemp -d "$bin/.maana.XXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    trap 'exit 1' HUP INT TERM
+    if [ -n "${MAANA_BUNDLE+x}${MAANA_SIGNERS+x}" ]; then
+        dir=${MAANA_BUNDLE:?set MAANA_BUNDLE to a signed release directory}
+        : "${MAANA_SIGNERS:?set MAANA_SIGNERS to a trusted allowed-signers file}"
+        cp "$dir/SHA256SUMS" "$stage/sums"
+        ssh-keygen -Y verify -f "$MAANA_SIGNERS" -I maana -n maana-release \
+            -s "$dir/SHA256SUMS.sig" < "$stage/sums" >/dev/null
+        cp "$dir/maana" "$stage/maana"
+        hash=$(digest "$stage/maana")
+        [ "$hash" = "$(awk '$2=="maana" {print $1}' "$stage/sums")" ] || fail 'Checksum mismatch'
+    else
+        command -v cargo >/dev/null || fail 'Install Rust 1.96 or later from https://rustup.rs first'
+        # Pin the CLI and its workspace dependencies together until signed releases ship.
+        rev=de971cedc486aa62bd1db00b811188ef0939ef18
+        echo "Building Maana from $rev..." >&2
+        (cd "$stage" && cargo install --quiet --locked --no-track --root "$stage" \
+            --git https://github.com/AdilZouitine/maana.git --rev "$rev" maana-cli) </dev/null
+        mv "$stage/bin/maana" "$stage/maana"
+        hash=$(digest "$stage/maana")
+    fi
+    chmod 755 "$stage/maana"
+    "$stage/maana" --version </dev/null
+    printf '%s\n' "$hash" >"$stage/manifest"
+    mv -f "$stage/maana" "$bin/maana"
+    mv -f "$stage/manifest" "$bin/.maana-owned"
+    printf 'Installed %s\n' "$bin/maana"
+)
+set -e
+install_maana
+if [ "$#" -gt 0 ]; then
+    exec "${MAANA_BIN_DIR:-"$HOME/.local/bin"}/maana" init "$@"
 fi

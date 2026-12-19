@@ -24,7 +24,9 @@ independently authenticated OpenSSH allowed-signers file with identity
 the client in `~/.local/bin`. Arguments are passed to `maana init`.
 The installer refuses to overwrite an unmanaged or locally modified binary.
 
-Run `scripts/homebrew` with a version and four signed bundle directory and
-HTTPS URL pairs in macOS ARM, macOS Intel, Linux ARM, Linux Intel order.
-It emits a formula on stdout. `tests/homebrew.sh` exercises formula generation
-offline. Publishing and production signing require separate credentials.
+For a source installation, leave both variables unset and follow the
+[CLI installation instructions](../README.md#install-the-cli). Update the
+pinned Git revision in `scripts/install` when shipping a new CLI. This path
+trusts the installer and builds the locked Git snapshot. Supplying either
+bundle variable selects signed installation and requires both variables.
+Signature or checksum failures stop installation without a source fallback.

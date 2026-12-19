@@ -4,6 +4,14 @@ Run from the root of a clean checkout. Use synthetic data and a dedicated
 PostgreSQL 17 database with CREATEDB privileges. The integration tests
 exercise account deletion and recovery. Never point them at a shared database.
 
+The server receives its SQLx pool through Axum state. Run integration tests
+against real PostgreSQL and use the public API or CLI for ordinary setup.
+Reserve direct writes for isolated cases that require an expired invitation,
+missing index entries, orphaned data, corrupt storage or a conflicting schema.
+Each server test creates a private database and drops it after the case.
+Assert the public outcome and inspect stored state when needed to detect
+unintended changes.
+
 | Command | Evidence |
 | --- | --- |
 | scripts/ci check | Formatting, Clippy, workspace compilation, imports and test registry |
@@ -14,7 +22,7 @@ exercise account deletion and recovery. Never point them at a shared database.
 | scripts/ci bench | CodSpeed simulation of counting and retry verification at three input sizes |
 | scripts/ci nightly | Subprocess probes, Loom, Miri on the sign predicate and binary prefix retries and bounded sign and prefix fuzzing |
 | tests/compose.sh | Fresh Compose stack, watcher, search, persistence, byte comparison and withdrawal |
-| tests/homebrew.sh | Signed fixture verification and offline formula syntax |
+| tests/install.sh | Piped source install, signed bundle upgrades and rejection of changed files |
 
 The search fixture separates six tuning cases and 54 held-out queries.
 The ten isolated enrollment runs use generated agent configurations.

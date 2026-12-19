@@ -6,6 +6,23 @@ server for each trust boundary. **Everyone enrolled on a server can read
 all shared sessions, including commands, tool output and any secrets in them.**
 Use synthetic sessions when evaluating Maana.
 
+## Install the CLI
+
+On macOS or Linux with Rust 1.96 or later, Cargo and a native build toolchain,
+run the following commands. The installer builds a pinned Git revision using
+the workspace lockfile. The first build can take several minutes.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/AdilZouitine/maana/main/scripts/install | sh
+export PATH="$HOME/.local/bin:$PATH"
+maana --version
+```
+
+Add the PATH line to your shell profile if needed. To choose another directory,
+replace the final `sh` with `MAANA_BIN_DIR="$HOME/bin" sh`. Installation leaves
+sharing off. Ask your server operator for an invitation before running
+`maana init`.
+
 ## Try it locally
 
 Install Docker Compose v2 and Rust through rustup. From the project root on
