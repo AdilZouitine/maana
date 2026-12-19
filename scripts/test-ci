@@ -32,7 +32,20 @@ reject 'Stale or empty' env BASE_SHA="$(git rev-parse HEAD)" HEAD_SHA="$(git rev
 # separately rejects identical revisions, as tested above.
 BASE_SHA=HEAD HEAD_SHA=HEAD cargo run -q --locked --manifest-path tools/metrics/Cargo.toml -- mutants >"$tmp/log"
 grep -Fq "No changes under crates/" "$tmp/log"
-if grep -Ein 'pull_request_target|secrets\.|: write|upload-artifact|actions/cache|cargo publish' .github/workflows/*.yml; then
+# Codecov authenticates with a short-lived identity only in the coverage job.
+# Keep repository write permissions forbidden in every workflow.
+awk '
+    FNR == 1 { coverage = 0 }
+    /^  [a-zA-Z0-9_-]+:/ {
+        coverage = FILENAME == ".github/workflows/pr.yml" && $0 == "  coverage:"
+    }
+    tolower($0) ~ /:[[:space:]]*write/ {
+        if (coverage && $0 == "      id-token: write") next
+        print FILENAME ":" FNR ": unexpected write permission" > "/dev/stderr"
+        exit 1
+    }
+' .github/workflows/*.yml
+if grep -Ein 'pull_request_target|secrets\.|write-all|upload-artifact|actions/cache|cargo publish' .github/workflows/*.yml; then
     exit 1
 fi
 if grep 'uses:' .github/workflows/*.yml | grep -Ev '(@[a-f0-9]{40}|uses: \./\.github/workflows/[a-z]+\.yml)$'; then

@@ -24,3 +24,7 @@ awk -F'[:,]' '
         lines[key]=lines[key] || $3>0}
 END {for (file in count) printf "%s %d/%d\n",file,hit[file],count[file]
      if (n) printf "All measured lines %.2f%% (%d/%d)\n",100*h/n,h,n}' "$out"
+# The metrics tool owns a temporary report. Preserve a copy for the upload step.
+if [[ -n ${MAANA_LCOV_PATH:-} ]]; then
+    cp "$out" "$MAANA_LCOV_PATH"
+fi
