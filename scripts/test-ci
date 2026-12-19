@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+reject() {
+    local reason=$1
+    shift
+    if "$@" >"$tmp/log" 2>&1 || ! grep -Fq "$reason" "$tmp/log"; then
+        cat "$tmp/log" >&2
+        echo "Expected rejection for $reason" >&2
+        exit 1
+    fi
+}
+
+jobs=$(sed -n 's/^    needs: \[\(.*\)\]/\1/p' .github/workflows/pr.yml)
+good=$(jq -n --arg names "$jobs" '$names|split(", ")|map({key:.,value:{result:"success"}})|from_entries')
+NEEDS="$good" scripts/ci required
+jq -e -L scripts '
+  include "required";
+  (reduce keys[] as $name ([{}];
+    [.[] | .[$name].result = ("success", "failure")])) as $cases |
+  ($cases|length) == 256 and
+  ([$cases[] | select(accepted)] == [.])
+' <<<"$good" >/dev/null
+for bad in failure cancelled skipped pending; do
+    reject 'Required jobs' env NEEDS="$(jq --arg result "$bad" '.test.result=$result' <<<"$good")" scripts/ci required
+done
+reject 'Required jobs' env NEEDS="$(jq 'del(.check)' <<<"$good")" scripts/ci required
+reject 'Required jobs' env NEEDS='{}' scripts/ci required
+reject 'Stale or empty' env BASE_SHA="$(git rev-parse HEAD)" HEAD_SHA="$(git rev-parse HEAD)" scripts/ci coverage
+if grep -Ein 'pull_request_target|secrets\.|: write|upload-artifact|actions/cache|cargo publish' .github/workflows/*.yml; then
+    exit 1
+fi
+if grep 'uses:' .github/workflows/*.yml | grep -Ev '(@[a-f0-9]{40}|uses: \./\.github/workflows/[a-z]+\.yml)$'; then
+    exit 1
+fi
+cd "$tmp"
+mkdir src
+printf '[package]\nname="probe"\nversion="0.1.0"\nedition="2024"\n' > Cargo.toml
+echo 'pub fn bad() { let unused = 1; }' > src/lib.rs
+reject 'unused variable' cargo clippy --offline -- -D warnings
+echo '#[test] fn red() { panic!("deliberate failure"); }' > src/lib.rs
+reject 'deliberate failure' cargo test --offline

@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+tools=(imports metrics process release)
+
+metrics() {
+    cargo run -q --locked --manifest-path tools/metrics/Cargo.toml -- "$@"
+}
+
+case "${1:-}" in
+required)
+    jq -es -L scripts 'include "required"; length == 1 and (.[0] | accepted)' <<<"${NEEDS:?missing job results}" >/dev/null ||
+        { echo 'Required jobs missing or unsuccessful' >&2; exit 1; }
+    ;;
+check)
+    cargo fmt --all --check
+    cargo clippy --locked --workspace --all-targets -- -D warnings
+    cargo check --locked --workspace --all-targets
+    cargo run -q --locked --manifest-path tools/imports/Cargo.toml
+    metrics registry
+    ;;
+test)
+    scripts/test-ci
+    for tool in "${tools[@]}"; do
+        manifest="tools/$tool/Cargo.toml"
+        cargo fmt --manifest-path "$manifest" --all --check
+        cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
+        if [[ $tool != process ]]; then
+            cargo test --locked --manifest-path "$manifest"
+        fi
+    done
+    empty=fail
+    if jq -e '. == {}' scripts/targets.json >/dev/null; then
+        metrics registry
+        empty=pass
+    fi
+    cargo nextest run --locked --workspace --no-tests="$empty"
+    cargo test --locked --workspace --doc
+    (cd tools/smoke && cargo test --locked --features proptest,loom)
+    ;;
+coverage|mutants)
+    if [[ ${2:-} != --full ]]; then
+        for sha in "${BASE_SHA:?}" "${HEAD_SHA:?}"; do
+            [[ $sha =~ ^[a-f0-9]{40}$ && $(git cat-file -t "$sha") == commit ]] ||
+                { echo 'Invalid revision' >&2; exit 1; }
+        done
+        [[ $(git rev-parse HEAD) == "$HEAD_SHA" && $HEAD_SHA != "$BASE_SHA" ]] ||
+            { echo 'Stale or empty comparison' >&2; exit 1; }
+    fi
+    metrics "$@"
+    cd tools/smoke
+    if [[ $1 == coverage ]]; then
+        cargo llvm-cov --locked --fail-under-lines 100 --test sign
+    else
+        cargo mutants --gitignore true --cargo-arg=--locked --timeout 60
+        test -s mutants.out/caught.txt
+    fi
+    ;;
+security)
+    for manifest in Cargo.toml tools/*/Cargo.toml tools/smoke/fuzz/Cargo.toml; do
+        cargo deny --manifest-path "$manifest" --all-features --config deny.toml check
+    done
+    gitleaks git --redact --no-banner
+    printf 'token = gh%s%s\n' p_ abcd1234Aabcd1234Aabcd1234Aabcd1234A > "$tmp/probe"
+    rc=0
+    gitleaks dir --redact --no-banner --exit-code 42 --verbose "$tmp/probe" >"$tmp/log" 2>&1 || rc=$?
+    if [[ $rc != 42 ]] || ! grep -q github-pat "$tmp/log"; then
+        echo "Synthetic PAT detection failed" >&2
+        exit 1
+    fi
+    ;;
+bench)
+    cd tools/smoke
+    cargo codspeed build --locked --features divan --bench count -m simulation
+    cargo codspeed run -m simulation --bench count 2>&1 | tee "$tmp/bench"
+    for size in 100 1000 10000; do
+        grep -Fq "count[$size]" "$tmp/bench"
+    done
+    ;;
+e2e)
+    : "${PGDATABASE:?provide a disposable test database name}"
+    PGCONNECT_TIMEOUT=5 psql -Xw -v ON_ERROR_STOP=1 -f scripts/postgres.sql
+    cargo test --locked --manifest-path tools/process/Cargo.toml
+    ;;
+nightly)
+    cargo test --locked --manifest-path tools/process/Cargo.toml
+    (cd tools/smoke && cargo test --locked --features loom --test interleaving &&
+        cargo +nightly-2026-05-01 miri test --locked --test sign)
+    scripts/ci fuzz
+    ;;
+fuzz)
+    cd tools/smoke
+    cargo +nightly-2026-05-01 fuzz run sign "$tmp" corpus -- -runs=1000 -seed=8 -max_len=32
+    ;;
+release-dry-run)
+    cargo run --locked --manifest-path tools/release/Cargo.toml
+    ;;
+*) echo 'Expected check, test, coverage, mutants, bench, e2e, security, nightly, fuzz or release-dry-run' >&2; exit 2 ;;
+esac

@@ -1,0 +1,29 @@
+[workspace]
+
+[package]
+name = "probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+divan = { package = "codspeed-divan-compat", version = "6.2", optional = true }
+loom = {version = "0.7", optional = true}
+proptest = {version = "1", optional = true}
+
+[[bench]]
+name = "count"
+required-features = ["divan"]
+harness = false
+
+[[test]]
+name = "property"
+required-features = ["proptest"]
+
+[[test]]
+name = "interleaving"
+required-features = ["loom"]
