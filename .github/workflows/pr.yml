@@ -1,5 +1,8 @@
 name: Verification
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 env:
@@ -7,6 +10,7 @@ env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 jobs:
   check:
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -17,11 +21,12 @@ jobs:
       - &checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - run: scripts/ci check
   test:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -31,6 +36,9 @@ jobs:
           tool: cargo-nextest@0.9.154
       - run: scripts/ci test
   coverage:
+    permissions:
+      contents: read
+      id-token: write
     services: &database
       postgres:
         image: postgres:17.12
@@ -56,14 +64,30 @@ jobs:
           /usr/lib/postgresql/17/bin/pg_dump --version
           /usr/lib/postgresql/17/bin/pg_restore --version
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
-      - run: scripts/ci coverage
+      - name: Check coverage and retain the workspace report
+        run: |
+          export MAANA_LCOV_PATH="$RUNNER_TEMP/maana.info"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            scripts/ci coverage --full
+          else
+            scripts/ci coverage
+          fi
+          test -s "$MAANA_LCOV_PATH"
         env: &connection
           PGDATABASE: maana_ci
           PGUSER: postgres
           PGPASSWORD: disposable
           PGHOST: localhost
           MAANA_TEST_DATABASE_URL: postgresql://postgres:disposable@localhost:5432/maana_ci
+      - name: Upload the checked LCOV report to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        with:
+          files: ${{ runner.temp }}/maana.info
+          disable_search: true
+          fail_ci_if_error: true
+          use_oidc: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
   mutants:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services: *database
@@ -80,8 +104,10 @@ jobs:
       - run: scripts/ci mutants
         env: *connection
   bench:
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/bench.yml
   e2e:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     services: *database
@@ -93,6 +119,7 @@ jobs:
       - run: tests/install.sh
       - run: tests/compose.sh
   security:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -108,9 +135,10 @@ jobs:
           mv gitleaks "$HOME/.cargo/bin/"
       - run: scripts/ci security
   release:
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/release.yml
   required:
-    if: always()
+    if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs: [check, test, coverage, mutants, bench, e2e, security, release]

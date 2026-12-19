@@ -1,5 +1,8 @@
 # Maana
 
+[![Codecov coverage](https://codecov.io/gh/AdilZouitine/maana/branch/main/graph/badge.svg)](https://app.codecov.io/gh/AdilZouitine/maana)
+[![CodSpeed benchmarks](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://codspeed.io/AdilZouitine/maana)
+
 **Maana means “with us” in Darija, the Arabic spoken in Morocco.** It lets
 you and your team search the conversations you choose to share from your
 coding agents.
