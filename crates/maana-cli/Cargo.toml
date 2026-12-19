@@ -15,3 +15,56 @@ maana-core.workspace = true
 [[bin]]
 name = "maana"
 path = "src/main.rs"
+
+[dependencies.anyhow]
+version = "1"
+
+[dependencies.clap]
+version = "4"
+features = ["derive"]
+
+[dependencies.reqwest]
+version = "0.12"
+default-features = false
+features = ["blocking", "json", "rustls-tls-native-roots"]
+
+[dependencies.serde]
+version = "1"
+features = ["derive"]
+
+[dependencies.rustix]
+version = "1"
+features = ["fs", "process"]
+
+[dependencies.serde_json]
+version = "1"
+
+[dependencies.toml]
+version = "0.8"
+
+[dependencies.toml_edit]
+version = "0.22"
+
+[dependencies.tempfile]
+version = "3"
+
+[dependencies.rpassword]
+version = "7"
+
+[dependencies.sha2]
+version = "0.10"
+
+[dependencies.notify]
+version = "8"
+
+[dependencies.jiff]
+version = "0.2"
+
+[dependencies.base64]
+version = "0.22"
+
+[dependencies.json5]
+version = "0.4"
+
+[dev-dependencies]
+nix = { version = "0.31", features = ["term"] }

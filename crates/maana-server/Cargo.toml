@@ -11,3 +11,17 @@ workspace = true
 
 [dependencies]
 maana-core.workspace = true
+axum = "0.8"
+base64 = "0.22"
+regex = "1"
+serde = {version = "1", features = ["derive"]}
+serde_json = "1"
+sha2 = "0.10"
+sqlx = {version = "0.8", default-features=false, features=["runtime-tokio","tls-rustls-ring-webpki","postgres","migrate","macros"]}
+tokio = {version = "1", features=["macros","rt-multi-thread","signal","net"]}
+uuid = {version = "1", features=["v4"]}
+url = "2"
+percent-encoding = "2"
+
+[dev-dependencies]
+reqwest = {version = "0.12", default-features=false, features=["json"]}
