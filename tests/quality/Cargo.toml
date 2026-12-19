@@ -1,0 +1,21 @@
+[workspace]
+
+[package]
+name = "maana-quality"
+version = "0.1.0"
+license = "MIT"
+publish = false
+edition = "2024"
+rust-version = "1.96"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+reqwest = {version = "0.12", default-features = false, features = ["blocking", "json"]}
+serde_json = "1"
+rmcp = {version="3.16",default-features=false,features=["client","transport-child-process"]}
+tokio = { version = "1", features = ["macros","process","rt","time"] }
+tempfile="3"

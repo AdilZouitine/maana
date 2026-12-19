@@ -294,16 +294,7 @@ fn main() -> Result<()> {
     }
     if task == "coverage" {
         let report = tmp.path().join("lines.info");
-        let status = Command::new("cargo")
-            .args([
-                "llvm-cov",
-                "--workspace",
-                "--locked",
-                "--lcov",
-                "--output-path",
-            ])
-            .arg(&report)
-            .status()?;
+        let status = Command::new("scripts/coverage").arg(&report).status()?;
         ensure!(status.success(), "cargo llvm-cov failed");
         coverage(&root, &domains, &fs::read_to_string(report)?, &diff)
     } else {

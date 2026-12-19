@@ -1,0 +1,21 @@
+# Partition|exact marker|quoted synthetic record|query 1|query 2|query 3
+tune|AUTH-51|Session cookie refresh failed in staging|cookie refresh|session staging|AUTH-51
+tune|RPC-48|Repeated timeout timeout in grpc proxy|grpc timeout|proxy repeated|RPC-48
+test|JOB-123|We reverted the allocator change after job failure|allocator change|job failure|JOB-123
+test|JOB-124|We suspected the allocator. Actual culprit was cache fragmentation|cache fragmentation|actual culprit|JOB-124
+test|INC-661|Run cargo test on the edge gateway|cargo test|edge gateway|INC-661
+test|UTF-007|Réparer le réseau après déploiement|réseau|déploiement|UTF-007
+test|SQL-407|Lock contention caused a deadlock in billing|billing deadlock|lock contention|SQL-407
+test|DB-142|A misleading 1999-01-01 banner on the migration console|migration console|misleading banner|DB-142
+test|DB-143|Current database backup expired despite 2099-01-01 label|backup expired|database label|DB-143
+test|DNS-718|Nameserver retry retry retry resolved the lookup|nameserver lookup|retry resolved|DNS-718
+test|JS-112|Package registry unavailable during npm install|registry unavailable|npm install|JS-112
+test|CI-812|Compiler diagnostics improved with rustfmt enabled|compiler diagnostics|rustfmt enabled|CI-812
+test|K8S-331|Investigate restart loop with kubectl logs|kubectl logs|restart loop|K8S-331
+test|TLS-033|Certificate renewal blocked by stale issuer|certificate renewal|stale issuer|TLS-033
+test|DISK-112|Disk quota exceeded on the archive worker|quota exceeded|archive worker|DISK-112
+test|API-213|Double encoding corrupted the pagination cursor|pagination cursor|double encoding|API-213
+test|API-214|Wrong hypothesis about encoding. It was stale replica lag|replica lag|wrong hypothesis|API-214
+test|GIT-445|Use git bisect for intermittent parser crashes|git bisect|parser crashes|GIT-445
+test|NFS-331|Shared mounts silently lost watcher events|shared mounts|watcher events|NFS-331
+test|QUEUE-91|Reordering delivery caused duplicate acknowledgements|duplicate acknowledgements|reordering delivery|QUEUE-91

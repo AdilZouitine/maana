@@ -1,8 +1,9 @@
 # Maana
 
-Maana aims to let a team search and read development sessions that members
-explicitly choose to share. This bootstrap contains the verification environment.
-The client and server are inert. There is no usable service or installer yet.
+Maana stores explicitly shared development sessions in PostgreSQL 17.
+Set DATABASE_URL for an empty dedicated database and run
+`cargo run --locked -p maana-server -- serve` to apply migrations and listen
+on 127.0.0.1:8080. See [recovery](docs/recovery.md) for withdrawal replay.
 
 ## Run locally
 
