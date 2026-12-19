@@ -5,5 +5,47 @@
     "fixture": "tools/smoke/corpus/sign",
     "test": "crates/maana-core/tests/merge.rs",
     "benchmark": "tools/smoke/benches/count.rs"
+  },
+  "crates/maana-server/src/admin.rs": {
+    "domain": "privacy",
+    "contract": "README.md",
+    "fixture": "crates/maana-server/tests/postgres.rs",
+    "test": "crates/maana-server/tests/postgres.rs",
+    "benchmark": "tests/quality/src/main.rs"
+  },
+  "crates/maana-server/src/ingest.rs": {
+    "domain": "privacy",
+    "contract": "README.md",
+    "fixture": "crates/maana-server/tests/postgres.rs",
+    "test": "crates/maana-server/tests/postgres.rs",
+    "benchmark": "tests/quality/src/main.rs"
+  },
+  "crates/maana-server/src/main.rs": {
+    "domain": "privacy",
+    "contract": "README.md",
+    "fixture": "crates/maana-server/tests/postgres.rs",
+    "test": "crates/maana-server/tests/postgres.rs",
+    "benchmark": "tests/quality/src/main.rs"
+  },
+  "crates/maana-server/src/read.rs": {
+    "domain": "infra",
+    "contract": "README.md",
+    "fixture": "tests/quality/cases.tsv",
+    "test": "tests/quality/src/main.rs",
+    "benchmark": "tests/quality/src/main.rs"
+  },
+  "crates/maana-server/src/recovery.rs": {
+    "domain": "privacy",
+    "contract": "README.md",
+    "fixture": "crates/maana-server/tests/postgres.rs",
+    "test": "crates/maana-server/tests/postgres.rs",
+    "benchmark": "tests/quality/src/main.rs"
+  },
+  "crates/maana-server/src/search.rs": {
+    "domain": "infra",
+    "contract": "README.md",
+    "fixture": "tests/quality/cases.tsv",
+    "test": "tests/quality/src/main.rs",
+    "benchmark": "tests/quality/src/main.rs"
   }
 }

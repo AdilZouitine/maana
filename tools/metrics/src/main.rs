@@ -170,6 +170,7 @@ fn coverage(root: &Path, domains: &Domains, data: &str, diff: &str) -> Result<()
         }
     }
     let mut global = Score::default();
+    let mut failures = Vec::new();
     for (path, domain) in domains {
         let lines = files
             .get(path)
@@ -179,9 +180,18 @@ fn coverage(root: &Path, domains: &Domains, data: &str, diff: &str) -> Result<()
             local.add(hit);
             global.add(hit);
         }
-        local.require(&path.to_string_lossy(), domain.minimum())?;
+        if let Err(error) = local.require(&path.to_string_lossy(), domain.minimum()) {
+            let missing = lines
+                .iter()
+                .filter(|(_, hit)| !**hit)
+                .map(|(line, _)| line.to_string())
+                .collect::<Vec<_>>();
+            failures.push(format!("{error}, uncovered lines {}", missing.join(", ")));
+        }
     }
-    global.require("global coverage", 95)?;
+    if let Err(error) = global.require("global coverage", 95) {
+        failures.push(error.to_string());
+    }
     let mut changed = None;
     for row in diff.lines() {
         if row.starts_with("diff --git ") {
@@ -201,13 +211,14 @@ fn coverage(root: &Path, domains: &Domains, data: &str, diff: &str) -> Result<()
             let (start, count) = range.split_once(',').unwrap_or((range, "1"));
             let first = start.parse::<u64>()?;
             let end = first.checked_add(count.parse()?).context("diff overflow")?;
-            ensure!(
-                files[path].range(first..end).all(|(_, hit)| *hit),
-                "new lines below 100% in {}",
-                path.display()
-            );
+            for (line, hit) in files[path].range(first..end) {
+                if !hit {
+                    failures.push(format!("new lines below 100% in {}:{line}", path.display()));
+                }
+            }
         }
     }
+    ensure!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())
 }
 
@@ -294,16 +305,7 @@ fn main() -> Result<()> {
     }
     if task == "coverage" {
         let report = tmp.path().join("lines.info");
-        let status = Command::new("cargo")
-            .args([
-                "llvm-cov",
-                "--workspace",
-                "--locked",
-                "--lcov",
-                "--output-path",
-            ])
-            .arg(&report)
-            .status()?;
+        let status = Command::new("scripts/coverage").arg(&report).status()?;
         ensure!(status.success(), "cargo llvm-cov failed");
         coverage(&root, &domains, &fs::read_to_string(report)?, &diff)
     } else {
@@ -312,6 +314,18 @@ fn main() -> Result<()> {
             .arg(tmp.path());
         if !full {
             cmd.arg("--in-diff").arg(patch);
+        }
+        // Server mutation runs must exercise the same database cases as e2e.
+        let needs_database = full
+            || diff
+                .lines()
+                .any(|line| line.starts_with("+++ b/crates/maana-server/src/"));
+        if needs_database {
+            ensure!(
+                env::var("MAANA_TEST_DATABASE_URL").is_ok_and(|s| !s.is_empty()),
+                "server mutation tests require a disposable MAANA_TEST_DATABASE_URL with CREATEDB"
+            );
+            cmd.args(["--", "--", "--include-ignored"]);
         }
         let status = cmd.status()?;
         ensure!(

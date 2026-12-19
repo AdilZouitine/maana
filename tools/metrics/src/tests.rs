@@ -126,3 +126,22 @@ fn real_lint_and_failed_test_are_detected() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn report_all_uncovered_modules_and_new_lines_together() {
+    let domains = Domains::from([
+        ("a.rs".into(), Domain::Core),
+        ("b.rs".into(), Domain::Privacy),
+    ]);
+    let error = coverage(
+        Path::new("/tmp"),
+        &domains,
+        "SF:a.rs\nDA:4,0\nend_of_record\nSF:b.rs\nDA:7,0\nend_of_record\n",
+        "+++ b/b.rs\n@@ -0,0 +7 @@",
+    )
+    .unwrap_err()
+    .to_string();
+    for reason in ["a.rs", "b.rs", "global coverage", "new lines", "b.rs:7"] {
+        assert!(error.contains(reason), "{error}");
+    }
+}
