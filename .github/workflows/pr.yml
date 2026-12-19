@@ -90,6 +90,8 @@ jobs:
       - *postgres_client
       - run: scripts/ci e2e
         env: *connection
+      - run: tests/install.sh
+      - run: tests/compose.sh
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

@@ -32,6 +32,7 @@ jobs:
           rustup toolchain install nightly-2026-05-01 --profile minimal -c miri,rust-src
           cargo install cargo-fuzz --version 0.13.2 --locked
       - run: scripts/ci nightly
+      - run: scripts/ci fuzz --extended
       - name: Use PostgreSQL 17 tools for backup and recovery
         run: |
           if ! test -x /usr/lib/postgresql/17/bin/pg_dump; then
@@ -48,3 +49,22 @@ jobs:
           PGPASSWORD: disposable
           PGHOST: localhost
           MAANA_TEST_DATABASE_URL: postgresql://postgres:disposable@localhost:5432/maana_ci
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_PASSWORD: disposable
+          POSTGRES_DB: maana_soak
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --workspace
+      - run: cargo run --locked --manifest-path tests/quality/Cargo.toml -- soak 7200
+        env:
+          MAANA_QUALITY_DATABASE_URL: postgresql://postgres:disposable@localhost:5432/maana_soak
