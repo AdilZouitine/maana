@@ -28,9 +28,13 @@ independently authenticated OpenSSH allowed-signers file with identity
 the client in `~/.local/bin`. Arguments are passed to `maana init`.
 The installer refuses to overwrite an unmanaged or locally modified binary.
 
-For a source installation, leave both variables unset and follow the
-[CLI installation instructions](../README.md#install-the-cli). Update the
-pinned Git revision in `scripts/install` when shipping a new CLI. This path
+The [v0.1.0 preview](https://github.com/AdilZouitine/maana/releases/tag/v0.1.0)
+ships a separate installer that checks a SHA-256 digest embedded in the
+script. Both the script and the binaries come from GitHub. This preview
+has no independent production signature.
+
+To build from a pinned Git revision, leave both variables unset and run
+`scripts/install` from the checkout. This path
 trusts the installer and builds the locked Git snapshot. Supplying either
 bundle variable selects signed installation and requires both variables.
 Signature or checksum failures stop installation without a source fallback.
