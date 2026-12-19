@@ -301,6 +301,10 @@ fn main() -> Result<()> {
             .output()?;
         ensure!(out.status.success(), "git diff failed");
         diff = String::from_utf8(out.stdout)?;
+        if task == "mutants" && diff.is_empty() {
+            println!("No changes under crates/ to mutate");
+            return Ok(());
+        }
         fs::write(&patch, &diff)?;
     }
     if task == "coverage" {
